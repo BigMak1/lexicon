@@ -1,0 +1,247 @@
+/* ===========================================================
+   Лексикон — стиль «библиотечная картотека»
+   Тёплое дерево, кремовые карточки-каталога, латунные таблички
+   =========================================================== */
+
+:root {
+  --wood-dark: #3a2718;
+  --wood: #5b3f29;
+  --wood-light: #7b5836;
+  --brass: #c9a14a;
+  --brass-dark: #9c7b33;
+  --paper: #f7efdd;
+  --paper-edge: #e6d8b8;
+  --paper-line: #d9c9a3;
+  --ink: #3a2c1d;
+  --red-rule: #c1574b;
+  --shadow: rgba(0, 0, 0, 0.35);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: Georgia, "Times New Roman", serif;
+  color: var(--ink);
+  background:
+    radial-gradient(120% 90% at 50% -10%, #6b4a2e 0%, var(--wood-dark) 70%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 14px 40px;
+  gap: 14px;
+}
+
+/* ---------- Верхняя панель ---------- */
+.topbar {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logo {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: 1px;
+  color: var(--paper);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+}
+
+.controls { display: flex; gap: 8px; }
+
+.btn {
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: linear-gradient(180deg, #f3e7c8, #e2cf9f);
+  border: 1px solid var(--brass-dark);
+  border-radius: 8px;
+  padding: 7px 12px;
+  min-width: 42px;
+  cursor: pointer;
+  box-shadow: 0 2px 4px var(--shadow);
+  transition: transform 0.08s ease, filter 0.15s ease;
+}
+.btn:hover { filter: brightness(1.05); }
+.btn:active { transform: translateY(1px); }
+
+.btn-primary {
+  background: linear-gradient(180deg, var(--brass), var(--brass-dark));
+  color: #2c2110;
+  font-weight: bold;
+  padding: 12px 22px;
+  font-size: 18px;
+}
+
+/* ---------- Подсказка / статус ---------- */
+.hint {
+  margin: 0;
+  color: var(--paper-edge);
+  font-style: italic;
+  text-align: center;
+  min-height: 20px;
+}
+.status {
+  margin: 0;
+  min-height: 26px;
+  font-size: 17px;
+  font-weight: bold;
+  color: var(--paper);
+  text-align: center;
+  transition: opacity 0.2s ease;
+}
+.status.is-wrong { color: #ffd0c8; }
+.status.is-ok { color: #d6f5c4; }
+
+/* ---------- Доска ---------- */
+.board {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+/* ---------- Ящики-категории ---------- */
+.drawers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.drawer {
+  position: relative;
+  border: none;
+  cursor: pointer;
+  text-align: center;
+  padding: 16px 8px 12px;
+  border-radius: 10px;
+  color: var(--paper);
+  font-family: inherit;
+  background:
+    linear-gradient(180deg, var(--wood-light), var(--wood));
+  border: 2px solid var(--wood-dark);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12),
+              0 4px 8px var(--shadow);
+  transition: transform 0.08s ease, box-shadow 0.15s ease;
+}
+.drawer:hover { transform: translateY(-2px); }
+
+/* Латунная табличка с названием категории */
+.drawer-label {
+  display: block;
+  font-size: 17px;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  color: #2c2110;
+  background: linear-gradient(180deg, #e7c873, var(--brass));
+  border: 1px solid var(--brass-dark);
+  border-radius: 5px;
+  padding: 5px 4px;
+  margin-bottom: 8px;
+}
+.drawer-count {
+  font-size: 14px;
+  color: var(--paper-edge);
+}
+
+/* Подсветка правильного попадания */
+.drawer.is-correct {
+  animation: pop 0.35s ease;
+  box-shadow: 0 0 0 3px var(--brass), 0 4px 10px var(--shadow);
+}
+/* Тряска при ошибке */
+.drawer.is-wrong { animation: shake 0.35s ease; }
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+/* ---------- Карточки-слова ---------- */
+.tableau {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.card {
+  position: relative;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 18px;
+  color: var(--ink);
+  min-height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  /* линии как на каталожной карточке */
+  background-image:
+    linear-gradient(var(--red-rule) 0 0),
+    repeating-linear-gradient(var(--paper) 0 27px, var(--paper-line) 27px 28px);
+  background-size: 100% 3px, 100% 100%;
+  background-position: 0 22px, 0 0;
+  background-repeat: no-repeat, repeat;
+  box-shadow: 0 3px 6px var(--shadow);
+  transition: transform 0.1s ease, box-shadow 0.15s ease, opacity 0.25s ease;
+}
+.card:hover { transform: translateY(-2px); }
+
+/* Выбранная карточка «приподнимается» */
+.card.is-selected {
+  transform: translateY(-6px) scale(1.03);
+  box-shadow: 0 0 0 3px var(--brass), 0 8px 14px var(--shadow);
+}
+
+/* Карточка уезжает в ящик */
+.card.is-filing {
+  transform: scale(0.4);
+  opacity: 0;
+}
+
+/* ---------- Экран победы ---------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 12, 6, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.overlay-card {
+  background: var(--paper);
+  border: 3px solid var(--brass);
+  border-radius: 14px;
+  padding: 28px 26px;
+  text-align: center;
+  max-width: 340px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.overlay-card h2 { margin: 0 0 8px; font-size: 28px; color: var(--wood); }
+.overlay-card p { margin: 0 0 18px; font-size: 17px; }
+
+.hidden { display: none; }
+
+/* ---------- Узкие экраны (телефон) ---------- */
+@media (max-width: 420px) {
+  .logo { font-size: 24px; }
+  .card { font-size: 16px; min-height: 84px; }
+  .drawer-label { font-size: 15px; }
+}

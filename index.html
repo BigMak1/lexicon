@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Лексикон — пасьянс ассоциаций</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="logo" id="logo">Лексикон</h1>
+    <div class="controls">
+      <button class="btn" id="lang-toggle" type="button">EN</button>
+      <button class="btn" id="restart" type="button" title="Заново">↻</button>
+    </div>
+  </header>
+
+  <p class="hint" id="hint"></p>
+
+  <main class="board">
+    <!-- Ящики-категории (куда раскладываем слова) -->
+    <section class="drawers" id="drawers" aria-label="Категории"></section>
+    <!-- Стол с карточками-словами -->
+    <section class="tableau" id="tableau" aria-label="Карточки со словами"></section>
+  </main>
+
+  <p class="status" id="status"></p>
+
+  <!-- Экран победы -->
+  <div class="overlay hidden" id="win">
+    <div class="overlay-card">
+      <h2 id="win-title">Готово!</h2>
+      <p id="win-text">Все карточки разложены по ящикам.</p>
+      <button class="btn btn-primary" id="win-restart" type="button">Ещё раз</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
