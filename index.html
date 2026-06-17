@@ -4,12 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Лексикон — пасьянс ассоциаций</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
     <h1 class="logo" id="logo">Лексикон</h1>
     <div class="controls">
+      <button class="btn" id="mute" type="button" title="Звук">🔊</button>
       <button class="btn" id="lang-toggle" type="button">EN</button>
       <button class="btn" id="restart" type="button" title="Заново">↻</button>
     </div>
@@ -25,14 +27,23 @@
       <button class="slot stock" id="stock" type="button" aria-label="Колода"></button>
     </section>
 
-    <!-- Фундаменты-категории (открываются картами-коронами) -->
+    <!-- Фундаменты-категории -->
     <section class="foundations" id="foundations" aria-label="Категории"></section>
 
-    <!-- Колонки карт (открыта только передняя) -->
+    <!-- Колонки карт -->
     <section class="columns" id="columns" aria-label="Колонки карт"></section>
   </main>
 
   <p class="status" id="status"></p>
+
+  <!-- Стартовое меню -->
+  <div class="overlay" id="start">
+    <div class="overlay-card">
+      <h2 id="start-title">Лексикон</h2>
+      <p id="start-text"></p>
+      <button class="btn btn-primary" id="start-play" type="button">Играть</button>
+    </div>
+  </div>
 
   <!-- Экран победы -->
   <div class="overlay hidden" id="win">

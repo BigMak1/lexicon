@@ -283,6 +283,25 @@ body {
 .overlay-card h2 { margin: 0 0 8px; font-size: 28px; color: var(--wood); }
 .overlay-card p { margin: 0 0 18px; font-size: 17px; }
 
+/* Карта «летит» в ящик (анимация раскладки) */
+.fly-card {
+  position: fixed;
+  margin: 0;
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow: 0 6px 14px var(--shadow);
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+/* Переворот при вскрытии карты */
+.flip-in { animation: flipIn 0.35s ease; }
+@keyframes flipIn {
+  from { transform: rotateY(85deg); opacity: 0.3; }
+  to { transform: rotateY(0); opacity: 1; }
+}
+/* Плавное появление оверлеев */
+.overlay { animation: fadeIn 0.25s ease; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
 .hidden { display: none; }
 
 /* ---------- Узкие экраны ---------- */
