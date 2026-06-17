@@ -1,12 +1,11 @@
 /* ===========================================================
-   Лексикон — логика v1 («глубина пасьянса»)
-   Что нового по сравнению с v0:
-   - колонки с ЗАКРЫТЫМИ картами (открыта только передняя);
-   - КОЛОДА (stock) и СБРОС (waste): тянем карты, пустую колоду
-     можно «перезарядить» из сброса;
-   - карты-КОРОНЫ: кладём на пустой фундамент, чтобы открыть
-     категорию, и только потом раскладываем в неё слова.
-   Цель — разложить все слова по категориям.
+   Лексикон — логика v2 (контент + неоднозначные слова)
+   Что нового по сравнению с v1:
+   - 4 категории (добавили «Жёлтое») и 12 слов;
+   - НЕОДНОЗНАЧНЫЕ слова: у карты-слова может быть несколько
+     подходящих категорий (напр. Банан — это и «Фрукты», и
+     «Жёлтое»); раскладывать можно в любую из них;
+   - счётчик ходов и прогресс «разложено X из N».
    =========================================================== */
 
 /* ---------- 1. Тексты интерфейса (два языка) ---------- */
@@ -14,69 +13,78 @@ const STRINGS = {
   ru: {
     logo: "Лексикон",
     langBtn: "EN",
-    hint: "Тяни колоду, открывай категории коронами и раскладывай слова.",
+    hint: "Открывай категории коронами и раскладывай слова. Некоторые слова подходят к нескольким категориям!",
+    moves: "Ходы",
+    progress: "Разложено",
     pickFirst: "Сначала выбери карту — в сбросе или переднюю в колонке.",
     needEmptySlot: "Корону клади на пустой фундамент.",
     onlyCrownUnlocks: "Категорию открывает карта-корона.",
-    wrongCat: "Это слово из другой категории.",
+    wrongCat: "Это слово не из этой категории.",
     unlocked: "Категория открыта!",
     filed: "Точно!",
     recycle: "Сброс вернулся в колоду.",
     empty: "Колода и сброс пусты.",
     winTitle: "Готово!",
-    winText: "Все слова разложены по категориям.",
+    winText: (m) => `Все слова разложены за ${m} ходов.`,
     again: "Ещё раз",
   },
   en: {
     logo: "Lexicon",
     langBtn: "RU",
-    hint: "Draw the deck, unlock categories with crowns, sort the words.",
+    hint: "Unlock categories with crowns and sort the words. Some words fit more than one category!",
+    moves: "Moves",
+    progress: "Sorted",
     pickFirst: "Pick a card first — the waste or a column's front card.",
     needEmptySlot: "Place a crown on an empty foundation.",
     onlyCrownUnlocks: "Only a crown card unlocks a category.",
-    wrongCat: "That word belongs to another category.",
+    wrongCat: "That word isn't in this category.",
     unlocked: "Category unlocked!",
     filed: "Nice!",
     recycle: "The waste went back into the deck.",
     empty: "Deck and waste are empty.",
     winTitle: "Done!",
-    winText: "Every word is sorted into its category.",
+    winText: (m) => `All words sorted in ${m} moves.`,
     again: "Play again",
   },
 };
 
-/* ---------- 2. Содержимое уровня ---------- */
+/* ---------- 2. Содержимое уровня ----------
+   У слова поле cats — список подходящих категорий.
+   Если категорий несколько — слово неоднозначное. */
 const LEVEL = {
   categories: [
     { id: "fruit", label: { ru: "Фрукты", en: "Fruits" } },
     { id: "animal", label: { ru: "Животные", en: "Animals" } },
     { id: "transport", label: { ru: "Транспорт", en: "Transport" } },
+    { id: "yellow", label: { ru: "Жёлтое", en: "Yellow" } },
   ],
   words: [
-    { w: { ru: "Яблоко", en: "Apple" }, cat: "fruit" },
-    { w: { ru: "Банан", en: "Banana" }, cat: "fruit" },
-    { w: { ru: "Груша", en: "Pear" }, cat: "fruit" },
-    { w: { ru: "Кошка", en: "Cat" }, cat: "animal" },
-    { w: { ru: "Собака", en: "Dog" }, cat: "animal" },
-    { w: { ru: "Лошадь", en: "Horse" }, cat: "animal" },
-    { w: { ru: "Поезд", en: "Train" }, cat: "transport" },
-    { w: { ru: "Самолёт", en: "Plane" }, cat: "transport" },
-    { w: { ru: "Корабль", en: "Ship" }, cat: "transport" },
+    { w: { ru: "Яблоко", en: "Apple" }, cats: ["fruit"] },
+    { w: { ru: "Груша", en: "Pear" }, cats: ["fruit"] },
+    { w: { ru: "Банан", en: "Banana" }, cats: ["fruit", "yellow"] },
+    { w: { ru: "Лимон", en: "Lemon" }, cats: ["fruit", "yellow"] },
+    { w: { ru: "Кошка", en: "Cat" }, cats: ["animal"] },
+    { w: { ru: "Собака", en: "Dog" }, cats: ["animal"] },
+    { w: { ru: "Канарейка", en: "Canary" }, cats: ["animal", "yellow"] },
+    { w: { ru: "Пчела", en: "Bee" }, cats: ["animal", "yellow"] },
+    { w: { ru: "Поезд", en: "Train" }, cats: ["transport"] },
+    { w: { ru: "Корабль", en: "Ship" }, cats: ["transport"] },
+    { w: { ru: "Такси", en: "Taxi" }, cats: ["transport", "yellow"] },
+    { w: { ru: "Солнце", en: "Sun" }, cats: ["yellow"] },
   ],
-  columnSizes: [2, 3, 4], // «лесенка»: 2 + 3 + 4 = 9 слов
+  columnSizes: [4, 4, 4], // 3 колонки по 4 = 12 слов
 };
 
 /* ---------- 3. Состояние игры ---------- */
 let lang = "ru";
-let columns = [];     // колонки; колонка — массив карт, последняя = передняя (открытая)
-let stock = [];       // колода (тянем с конца)
-let waste = [];       // сброс (верх — последняя карта)
-let foundations = [];  // 3 слота: { category: null|id, count }
-let selected = null;   // выбранная открытая карта: { src:"waste" } | { src:"col", col:i }
+let columns = [];
+let stock = [];
+let waste = [];
+let foundations = [];
+let selected = null;
 let totalWords = 0, filedWords = 0;
+let moves = 0;
 let statusTimer = null;
-
-/* Карта: { id, type:"word"|"crown", category, word?:{ru,en}, faceUp } */
 
 /* ---------- 4. Помощники ---------- */
 const $ = (id) => document.getElementById(id);
@@ -95,13 +103,12 @@ function shuffle(a) {
 
 /* ---------- 5. Новая игра ---------- */
 function newGame() {
-  // карты-слова
   const words = LEVEL.words.map((x, i) => ({
-    id: "w" + i, type: "word", category: x.cat, word: x.w, faceUp: false,
+    id: "w" + i, type: "word", cats: x.cats, word: x.w, faceUp: false,
   }));
   shuffle(words);
 
-  // раздаём по колонкам «лесенкой»; открыта только передняя (последняя) карта
+  // раздаём по колонкам; открыта только передняя (последняя) карта
   columns = [];
   let k = 0;
   for (const size of LEVEL.columnSizes) {
@@ -114,7 +121,7 @@ function newGame() {
     columns.push(col);
   }
 
-  // карты-короны кладём в колоду (так их всегда можно вытянуть)
+  // короны (по одной на категорию) — в колоду
   const crowns = LEVEL.categories.map((c, i) => ({
     id: "cr" + i, type: "crown", category: c.id, faceUp: true,
   }));
@@ -126,6 +133,7 @@ function newGame() {
   selected = null;
   totalWords = words.length;
   filedWords = 0;
+  moves = 0;
 
   $("win").classList.add("hidden");
   setStatus("");
@@ -146,7 +154,7 @@ function removeSelectedCard() {
   } else {
     const col = columns[selected.col];
     col.pop();
-    if (col.length) col[col.length - 1].faceUp = true; // открываем следующую
+    if (col.length) col[col.length - 1].faceUp = true;
   }
 }
 
@@ -156,12 +164,17 @@ function render() {
   $("lang-toggle").textContent = t().langBtn;
   $("hint").textContent = t().hint;
   $("win-title").textContent = t().winTitle;
-  $("win-text").textContent = t().winText;
   $("win-restart").textContent = t().again;
+  renderScorebar();
   renderStock();
   renderWaste();
   renderFoundations();
   renderColumns();
+}
+
+function renderScorebar() {
+  $("scorebar").textContent =
+    `${t().moves}: ${moves} · ${t().progress}: ${filedWords} / ${totalWords}`;
 }
 
 function renderStock() {
@@ -277,14 +290,15 @@ function onStockClick() {
     const c = stock.pop();
     c.faceUp = true;
     waste.push(c);
+    moves++;
     setStatus("");
   } else if (waste.length) {
-    // перезарядка: сброс возвращается в колоду
     while (waste.length) {
       const c = waste.pop();
       c.faceUp = false;
       stock.push(c);
     }
+    moves++;
     setStatus(t().recycle);
   } else {
     setStatus(t().empty);
@@ -294,7 +308,6 @@ function onStockClick() {
 }
 
 function onCardClick(sel) {
-  // повторный клик по той же карте — снять выбор
   if (selected && selected.src === sel.src && selected.col === sel.col) {
     selected = null;
   } else {
@@ -314,9 +327,10 @@ function onFoundationClick(i) {
 
   if (card.type === "crown") {
     if (f.category === null) {
-      f.category = card.category; // открываем категорию
+      f.category = card.category;
       removeSelectedCard();
       selected = null;
+      moves++;
       setStatus(t().unlocked, "is-ok");
       render();
       flashFoundation(i, "is-correct");
@@ -327,13 +341,14 @@ function onFoundationClick(i) {
     return;
   }
 
-  // карта-слово
+  // карта-слово: подходит, если категория фундамента есть в списке cats
   if (f.category === null) {
     setStatus(t().onlyCrownUnlocks, "is-wrong");
     flashFoundation(i, "is-wrong");
-  } else if (f.category === card.category) {
+  } else if (card.cats.includes(f.category)) {
     f.count++;
     filedWords++;
+    moves++;
     removeSelectedCard();
     selected = null;
     setStatus(t().filed, "is-ok");
@@ -348,8 +363,7 @@ function onFoundationClick(i) {
 
 /* ---------- 9. Мелкие утилиты ---------- */
 function flashFoundation(i, cls) {
-  const els = document.querySelectorAll(".foundation");
-  const el = els[i];
+  const el = document.querySelectorAll(".foundation")[i];
   if (!el) return;
   el.classList.add(cls);
   setTimeout(() => el.classList.remove(cls), 400);
@@ -369,6 +383,7 @@ function setStatus(text, kind) {
 }
 
 function showWin() {
+  $("win-text").textContent = t().winText(moves);
   $("win").classList.remove("hidden");
 }
 

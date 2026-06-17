@@ -93,6 +93,14 @@ body {
 .status.is-wrong { color: #ffd0c8; }
 .status.is-ok { color: #d6f5c4; }
 
+.scorebar {
+  margin: 0;
+  text-align: center;
+  color: var(--paper-edge);
+  font-size: 14px;
+  letter-spacing: 0.3px;
+}
+
 /* ---------- Доска ---------- */
 .board {
   width: 100%;
@@ -151,8 +159,8 @@ body {
 /* ---------- Фундаменты-категории ---------- */
 .foundations {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
 }
 .foundation {
   cursor: pointer;
@@ -286,4 +294,9 @@ body {
   .foundation .f-label { font-size: 14px; padding: 4px 5px; }
   .card, .slot { min-height: 84px; }
   .column .card + .card { margin-top: -62px; }
+}
+
+/* На узких экранах категории — в две колонки (длинные названия влезают) */
+@media (max-width: 480px) {
+  .foundations { grid-template-columns: repeat(2, 1fr); }
 }
