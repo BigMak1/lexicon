@@ -18,10 +18,17 @@
   <p class="hint" id="hint"></p>
 
   <main class="board">
-    <!-- Ящики-категории (куда раскладываем слова) -->
-    <section class="drawers" id="drawers" aria-label="Категории"></section>
-    <!-- Стол с карточками-словами -->
-    <section class="tableau" id="tableau" aria-label="Карточки со словами"></section>
+    <!-- Колода (тянем карты) и сброс -->
+    <section class="stock-row">
+      <div class="slot waste" id="waste" aria-label="Сброс"></div>
+      <button class="slot stock" id="stock" type="button" aria-label="Колода"></button>
+    </section>
+
+    <!-- Фундаменты-категории (открываются картами-коронами) -->
+    <section class="foundations" id="foundations" aria-label="Категории"></section>
+
+    <!-- Колонки карт (открыта только передняя) -->
+    <section class="columns" id="columns" aria-label="Колонки карт"></section>
   </main>
 
   <p class="status" id="status"></p>
@@ -30,7 +37,7 @@
   <div class="overlay hidden" id="win">
     <div class="overlay-card">
       <h2 id="win-title">Готово!</h2>
-      <p id="win-text">Все карточки разложены по ящикам.</p>
+      <p id="win-text">Все слова разложены по категориям.</p>
       <button class="btn btn-primary" id="win-restart" type="button">Ещё раз</button>
     </div>
   </div>
