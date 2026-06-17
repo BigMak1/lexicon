@@ -1,18 +1,18 @@
 /* ===========================================================
-   Лексикон — логика v2 (контент + неоднозначные слова)
-   Что нового по сравнению с v1:
-   - 4 категории (добавили «Жёлтое») и 12 слов;
-   - НЕОДНОЗНАЧНЫЕ слова: у карты-слова может быть несколько
-     подходящих категорий (напр. Банан — это и «Фрукты», и
-     «Жёлтое»); раскладывать можно в любую из них;
-   - счётчик ходов и прогресс «разложено X из N».
+   Лексикон — логика v3 (оформление: анимации, звук, меню, иконка)
+   Геймплей тот же, что в v2 (4 категории, неоднозначные слова,
+   счётчик ходов). Добавлено:
+   - стартовое меню (экран «Играть»);
+   - звук (Web Audio) с кнопкой выключения;
+   - анимация «полёта» карты в ящик и переворот при вскрытии.
    =========================================================== */
 
-/* ---------- 1. Тексты интерфейса (два языка) ---------- */
+/* ---------- 1. Тексты интерфейса ---------- */
 const STRINGS = {
   ru: {
     logo: "Лексикон",
     langBtn: "EN",
+    play: "Играть",
     hint: "Открывай категории коронами и раскладывай слова. Некоторые слова подходят к нескольким категориям!",
     moves: "Ходы",
     progress: "Разложено",
@@ -31,6 +31,7 @@ const STRINGS = {
   en: {
     logo: "Lexicon",
     langBtn: "RU",
+    play: "Play",
     hint: "Unlock categories with crowns and sort the words. Some words fit more than one category!",
     moves: "Moves",
     progress: "Sorted",
@@ -48,9 +49,7 @@ const STRINGS = {
   },
 };
 
-/* ---------- 2. Содержимое уровня ----------
-   У слова поле cats — список подходящих категорий.
-   Если категорий несколько — слово неоднозначное. */
+/* ---------- 2. Содержимое уровня ---------- */
 const LEVEL = {
   categories: [
     { id: "fruit", label: { ru: "Фрукты", en: "Fruits" } },
@@ -72,7 +71,7 @@ const LEVEL = {
     { w: { ru: "Такси", en: "Taxi" }, cats: ["transport", "yellow"] },
     { w: { ru: "Солнце", en: "Sun" }, cats: ["yellow"] },
   ],
-  columnSizes: [4, 4, 4], // 3 колонки по 4 = 12 слов
+  columnSizes: [4, 4, 4],
 };
 
 /* ---------- 3. Состояние игры ---------- */
@@ -84,9 +83,40 @@ let foundations = [];
 let selected = null;
 let totalWords = 0, filedWords = 0;
 let moves = 0;
+let lastRevealedId = null;   // карта, которую только что вскрыли (для переворота)
 let statusTimer = null;
 
-/* ---------- 4. Помощники ---------- */
+/* ---------- 4. Звук (Web Audio) ---------- */
+let audioCtx = null;
+let muted = false;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    } catch (e) { audioCtx = null; }
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+}
+function beep(freq, dur, type, vol) {
+  if (muted || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = type || "sine";
+  osc.frequency.value = freq;
+  g.gain.setValueAtTime(0, now);
+  g.gain.linearRampToValueAtTime(vol || 0.14, now + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + (dur || 0.12));
+  osc.connect(g); g.connect(audioCtx.destination);
+  osc.start(now); osc.stop(now + (dur || 0.12) + 0.02);
+}
+const sndDraw = () => beep(330, 0.08, "triangle", 0.10);
+const sndPlace = () => beep(660, 0.10, "sine", 0.15);
+const sndWrong = () => beep(150, 0.18, "sawtooth", 0.10);
+const sndWin = () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.18, "sine", 0.16), i * 130));
+
+/* ---------- 5. Помощники ---------- */
 const $ = (id) => document.getElementById(id);
 const t = () => STRINGS[lang];
 const catLabel = (id) => {
@@ -101,14 +131,13 @@ function shuffle(a) {
   return a;
 }
 
-/* ---------- 5. Новая игра ---------- */
+/* ---------- 6. Новая игра ---------- */
 function newGame() {
   const words = LEVEL.words.map((x, i) => ({
     id: "w" + i, type: "word", cats: x.cats, word: x.w, faceUp: false,
   }));
   shuffle(words);
 
-  // раздаём по колонкам; открыта только передняя (последняя) карта
   columns = [];
   let k = 0;
   for (const size of LEVEL.columnSizes) {
@@ -121,7 +150,6 @@ function newGame() {
     columns.push(col);
   }
 
-  // короны (по одной на категорию) — в колоду
   const crowns = LEVEL.categories.map((c, i) => ({
     id: "cr" + i, type: "crown", category: c.id, faceUp: true,
   }));
@@ -134,13 +162,14 @@ function newGame() {
   totalWords = words.length;
   filedWords = 0;
   moves = 0;
+  lastRevealedId = null;
 
   $("win").classList.add("hidden");
   setStatus("");
   render();
 }
 
-/* ---------- 6. Доступ к выбранной карте ---------- */
+/* ---------- 7. Доступ к выбранной карте ---------- */
 function selectedCard() {
   if (!selected) return null;
   if (selected.src === "waste") return waste[waste.length - 1] || null;
@@ -154,22 +183,30 @@ function removeSelectedCard() {
   } else {
     const col = columns[selected.col];
     col.pop();
-    if (col.length) col[col.length - 1].faceUp = true;
+    if (col.length) {
+      col[col.length - 1].faceUp = true;
+      lastRevealedId = col[col.length - 1].id; // запомним для анимации переворота
+    }
   }
 }
 
-/* ---------- 7. Отрисовка ---------- */
+/* ---------- 8. Отрисовка ---------- */
 function render() {
   $("logo").textContent = t().logo;
   $("lang-toggle").textContent = t().langBtn;
   $("hint").textContent = t().hint;
+  $("start-title").textContent = t().logo;
+  $("start-text").textContent = t().hint;
+  $("start-play").textContent = t().play;
   $("win-title").textContent = t().winTitle;
   $("win-restart").textContent = t().again;
+  $("mute").textContent = muted ? "🔇" : "🔊";
   renderScorebar();
   renderStock();
   renderWaste();
   renderFoundations();
   renderColumns();
+  lastRevealedId = null; // анимацию вскрытия показываем один раз
 }
 
 function renderScorebar() {
@@ -248,6 +285,7 @@ function renderColumns() {
         const sel =
           isFront && selected && selected.src === "col" && selected.col === ci;
         cardEl = makeCardEl(card, sel);
+        if (card.id === lastRevealedId) cardEl.classList.add("flip-in");
         if (isFront) {
           cardEl.classList.add("playable");
           cardEl.addEventListener("click", () => onCardClick({ src: "col", col: ci }));
@@ -284,13 +322,49 @@ function makeBackEl() {
   return el;
 }
 
-/* ---------- 8. Обработчики ---------- */
+/* ---------- 9. Анимация «полёта» карты в ящик ---------- */
+function getSelectedDomEl() {
+  if (!selected) return null;
+  if (selected.src === "waste") return document.querySelector("#waste .card");
+  const col = document.querySelectorAll(".column")[selected.col];
+  if (!col) return null;
+  const cards = col.querySelectorAll(".card");
+  return cards[cards.length - 1] || null;
+}
+function captureFly() {
+  const el = getSelectedDomEl();
+  if (!el) return null;
+  return { rect: el.getBoundingClientRect(), clone: el.cloneNode(true) };
+}
+function animateFly(fly, foundationIndex) {
+  if (!fly || !fly.clone) return;
+  const fEl = document.querySelectorAll(".foundation")[foundationIndex];
+  if (!fEl) return;
+  const f = fEl.getBoundingClientRect();
+  const { rect, clone } = fly;
+  clone.classList.add("fly-card");
+  clone.style.left = rect.left + "px";
+  clone.style.top = rect.top + "px";
+  clone.style.width = rect.width + "px";
+  clone.style.height = rect.height + "px";
+  document.body.appendChild(clone);
+  requestAnimationFrame(() => {
+    const dx = (f.left + f.width / 2) - (rect.left + rect.width / 2);
+    const dy = (f.top + f.height / 2) - (rect.top + rect.height / 2);
+    clone.style.transform = `translate(${dx}px, ${dy}px) scale(0.45)`;
+    clone.style.opacity = "0.1";
+  });
+  setTimeout(() => clone.remove(), 320);
+}
+
+/* ---------- 10. Обработчики ---------- */
 function onStockClick() {
   if (stock.length) {
     const c = stock.pop();
     c.faceUp = true;
     waste.push(c);
     moves++;
+    sndDraw();
     setStatus("");
   } else if (waste.length) {
     while (waste.length) {
@@ -299,6 +373,7 @@ function onStockClick() {
       stock.push(c);
     }
     moves++;
+    sndDraw();
     setStatus(t().recycle);
   } else {
     setStatus(t().empty);
@@ -327,16 +402,20 @@ function onFoundationClick(i) {
 
   if (card.type === "crown") {
     if (f.category === null) {
+      const fly = captureFly();
       f.category = card.category;
       removeSelectedCard();
       selected = null;
       moves++;
       setStatus(t().unlocked, "is-ok");
       render();
+      animateFly(fly, i);
       flashFoundation(i, "is-correct");
+      sndPlace();
     } else {
       setStatus(t().needEmptySlot, "is-wrong");
       flashFoundation(i, "is-wrong");
+      sndWrong();
     }
     return;
   }
@@ -345,7 +424,9 @@ function onFoundationClick(i) {
   if (f.category === null) {
     setStatus(t().onlyCrownUnlocks, "is-wrong");
     flashFoundation(i, "is-wrong");
+    sndWrong();
   } else if (card.cats.includes(f.category)) {
+    const fly = captureFly();
     f.count++;
     filedWords++;
     moves++;
@@ -353,15 +434,18 @@ function onFoundationClick(i) {
     selected = null;
     setStatus(t().filed, "is-ok");
     render();
+    animateFly(fly, i);
     flashFoundation(i, "is-correct");
+    sndPlace();
     if (filedWords === totalWords) showWin();
   } else {
     setStatus(t().wrongCat, "is-wrong");
     flashFoundation(i, "is-wrong");
+    sndWrong();
   }
 }
 
-/* ---------- 9. Мелкие утилиты ---------- */
+/* ---------- 11. Утилиты ---------- */
 function flashFoundation(i, cls) {
   const el = document.querySelectorAll(".foundation")[i];
   if (!el) return;
@@ -385,9 +469,10 @@ function setStatus(text, kind) {
 function showWin() {
   $("win-text").textContent = t().winText(moves);
   $("win").classList.remove("hidden");
+  sndWin();
 }
 
-/* ---------- 10. Запуск ---------- */
+/* ---------- 12. Запуск ---------- */
 $("stock").addEventListener("click", onStockClick);
 $("lang-toggle").addEventListener("click", () => {
   lang = lang === "ru" ? "en" : "ru";
@@ -395,5 +480,14 @@ $("lang-toggle").addEventListener("click", () => {
 });
 $("restart").addEventListener("click", newGame);
 $("win-restart").addEventListener("click", newGame);
+$("mute").addEventListener("click", () => {
+  muted = !muted;
+  ensureAudio();
+  $("mute").textContent = muted ? "🔇" : "🔊";
+});
+$("start-play").addEventListener("click", () => {
+  ensureAudio(); // первый жест пользователя разблокирует звук
+  $("start").classList.add("hidden");
+});
 
 newGame();
